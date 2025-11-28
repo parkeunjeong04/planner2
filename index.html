@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>스터디 플래너</title>
+<style>
+  body { font-family: sans-serif; }
+  table { border-collapse: collapse; width: 100%; table-layout: fixed; }
+  td, th { border: 1px solid #ddd; width: 10%; height: 25px; text-align: center; cursor: pointer; font-size: 12px; padding: 2px 0; }
+  th:first-child, td:first-child { width: 10%; background-color: #f7f7f7; font-weight: bold; }
+  .subject1 { background-color: #ffcccc; } /* 빨강 계열 - 과목 A */
+  .subject2 { background-color: #ccffcc; } /* 초록 계열 - 과목 B */
+  .subject3 { background-color: #ccccff; } /* 파랑 계열 - 과목 C */
+  .subject4 { background-color: #ffffcc; } /* 노랑 계열 - 과목 D */
+  .selected-subject { border: 2px solid #333; }
+  #summary-table td, #summary-table th { border: none; padding: 5px; }
+</style>
+</head>
+<body>
+
+<h2>스터디 타임테이블 (10분 단위)</h2>
+
+<div>
+  <label><input type="radio" name="subject" value="subject1" checked> 과목 A</label>
+  <label><input type="radio" name="subject" value="subject2"> 과목 B</label>
+  <label><input type="radio" name="subject" value="subject3"> 과목 C</label>
+  <label><input type="radio" name="subject" value="subject4"> 과목 D</label>
+  <button onclick="clearAll()">초기화</button>
+</div>
+<br>
+
+<table id="planner">
+  <tr>
+    <th>시간</th>
+    <th>:00-:10</th>
+    <th>:10-:20</th>
+    <th>:20-:30</th>
+    <th>:30-:40</th>
+    <th>:40-:50</th>
+    <th>:50-:00</th>
+  </tr>
+</table>
+
+<br>
+
+<h3>오늘의 학습 시간 요약</h3>
+<table id="summary-table">
+  <tr>
+    <th>과목</th>
+    <th>색상</th>
+    <th>총 시간</th>
+  </tr>
+  <tr id="sum1">
+    <td>과목 A</td>
+    <td class="subject1"></td>
+    <td>0시간 0분</td>
+  </tr>
+  <tr id="sum2">
+    <td>과목 B</td>
+    <td class="subject2"></td>
+    <td>0시간 0분</td>
+  </tr>
+  <tr id="sum3">
+    <td>과목 C</td>
+    <td class="subject3"></td>
+    <td>0시간 0분</td>
+  </tr>
+  <tr id="sum4">
+    <td>과목 D</td>
+    <td class="subject4"></td>
+    <td>0시간 0분</td>
+  </tr>
+</table>
+
+
+<script>
+const table = document.getElementById('planner');
+const startHour = 8;
+const totalRows = 24;
+const totalCols = 6;
+const subjectInputs = document.querySelectorAll('input[name="subject"]');
+
+// 시간표 생성 (24시간)
+for(let i=0; i<totalRows; i++){
+  const tr = document.createElement('tr');
+  const th = document.createElement('td');
+  const hour = (startHour + i) % 24;
+  th.innerText = String(hour).padStart(2, '0') + ':00';
+  tr.appendChild(th);
+
+  for(let j=0; j<totalCols; j++){
+    const td = document.createElement('td');
+    td.dataset.row = i;
+    td.dataset.col = j;
+    
+    td.addEventListener('click', function() {
+      const currentSubject = document.querySelector('input[name="subject"]:checked').value;
+      
+      if (this.classList.contains(currentSubject)) {
+        this.className = '';
+        saveData(i, j, null);
+      } else {
+        this.className = currentSubject;
+        saveData(i, j, currentSubject);
+      }
+      calculateSummary();
+    });
+    tr.appendChild(td);
+  }
+  table.appendChild(tr);
+}
+
+// 과목 선택 시 시각적 강조
+subjectInputs.forEach(input => {
+    input.addEventListener('change', function() {
+        document.querySelectorAll('label').forEach(label => label.classList.remove('selected-subject'));
+        this.closest('label').classList.add('selected-subject');
+    });
+    if (input.checked) {
+        input.closest('label').classList.add('selected-subject');
+    }
+});
+
+
+// 로컬 스토리지에 데이터 저장
+function saveData(row, col, subjectClass){
+  let data = JSON.parse(localStorage.getItem('plannerData') || '{}');
+  if(!data[row]) data[row] = {};
+  data[row][col] = subjectClass;
+  localStorage.setItem('plannerData', JSON.stringify(data));
+}
+
+// 데이터 불러오기
+function loadData(){
+  let data = JSON.parse(localStorage.getItem('plannerData') || '{}');
+  for(let row in data){
+    for(let col in data[row]){
+      const subjectClass = data[row][col];
+      if(subjectClass){
+        const cell = table.rows[parseInt(row)+1].cells[parseInt(col)+1];
+        if (cell) {
+            cell.className = subjectClass;
+        }
+      }
+    }
+  }
+  calculateSummary();
+}
+
+// 공부 시간 요약 계산
+function calculateSummary(){
+  const counts = { 'subject1': 0, 'subject2': 0, 'subject3': 0, 'subject4': 0 };
+  
+  for(let i=1; i<table.rows.length; i++){
+    for(let j=1; j<table.rows[i].cells.length; j++){
+      const cell = table.rows[i].cells[j];
+      if(cell.classList.contains('subject1')) counts['subject1']++;
+      else if(cell.classList.contains('subject2')) counts['subject2']++;
+      else if(cell.classList.contains('subject3')) counts['subject3']++;
+      else if(cell.classList.contains('subject4')) counts['subject4']++;
+    }
+  }
+
+  for(let i=1; i<=4; i++){
+    const subjectKey = 'subject' + i;
+    const totalMinutes = counts[subjectKey] * 10;
+    const hours = Math.floor(totalMinutes / 60);
+    const minutes = totalMinutes % 60;
+    
+    document.getElementById(`sum${i}`).cells[2].innerText = `${hours}시간 ${minutes}분`;
+    document.getElementById(`sum${i}`).cells[2].style.fontWeight = totalMinutes > 0 ? 'bold' : 'normal';
+  }
+}
+
+// 전체 초기화
+function clearAll() {
+    if (confirm("타임테이블을 정말로 초기화하시겠습니까?")) {
+        localStorage.removeItem('plannerData');
+        location.reload();
+    }
+}
+
+loadData();
+</script>
+
+</body>
+</html>
